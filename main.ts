@@ -32,8 +32,10 @@ function copyTree(name: string): void {
 
 // Pin every output mode so two runs write identical trees: 0644 for
 // files, 0755 for directories, whatever the source modes were.
-function pinModes(dir: string): void {
-  chmodSync(dir, 0o755);
+function pinModes(dir: string, isOutputRoot = false): void {
+  // The grader's /output is a root-owned mount point: chmod on it fails
+  // with EPERM for the program's user, so only pin modes below it.
+  if (!isOutputRoot) chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) pinModes(path);
@@ -52,7 +54,7 @@ try {
   process.exitCode = 1;
 }
 
-pinModes(out);
+pinModes(out, true);
 if (process.exitCode !== 1) {
   const dossierBytes = statSync(join(out, 'dossier.json')).size;
   console.log(`main.ts: game/, screenshots/ and dossier.json (${dossierBytes} bytes) written to ${out}`);
